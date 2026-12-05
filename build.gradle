@@ -1,0 +1,137 @@
+plugins {
+    id 'java'
+}
+
+group = 'mindustryX.features.net.v2'
+version = '1.0.0'
+
+ext {
+    mindustryVersion = 'v160.8'
+    lz4Version = '1.12.0'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://raw.githubusercontent.com/Zelaux/MindustryRepo/master/repository' }
+    maven { url = 'https://www.jitpack.io' }
+}
+
+sourceSets {
+    main {
+        java.srcDirs = ['src']
+    }
+    test {
+        java.srcDirs = ['test']
+    }
+}
+
+dependencies {
+    compileOnly "com.github.Anuken.Arc:arc-core:$mindustryVersion"
+    compileOnly "com.github.Anuken.Mindustry:core:$mindustryVersion"
+    compileOnly "at.yawk.lz4:lz4-java:$lz4Version"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+jar {
+    archiveFileName = "mdtx-narrowband-client-${version}.jar"
+    from('.') {
+        include 'mod.hjson'
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// ============================================================================
+// MindustryX 源码集成：构建前自动应用客户端钩子补丁
+//
+// 指定 MindustryX 源码目录（优先级从高到低）：
+//   1. 命令行      gradle jar -PmindustryxPath=D:/code/MindustryX
+//   2. gradle.properties  mindustryxPath=D:/code/MindustryX
+//   3. 环境变量    MINDUSTRYX_PATH
+//
+// 补丁内的路径是相对 MindustryX `work/` 子仓库的，因此若 <path>/work 存在则自动落到 work/。
+// 任务幂等：补丁已应用（git apply --reverse --check 通过）时直接跳过。
+// ============================================================================
+def mindustryxPath = providers.gradleProperty('mindustryxPath')
+        .orElse(providers.environmentVariable('MINDUSTRYX_PATH'))
+def clientPatch = layout.projectDirectory.file('patches/client-v2-hook.patch')
+
+tasks.register('applyMindustryxPatch') {
+    group = 'mindustryx'
+    description = '将 patches/client-v2-hook.patch 幂等应用到 MindustryX 源码目录（-PmindustryxPath=... 指定）'
+    inputs.file(clientPatch)
+
+    onlyIf {
+        if (!mindustryxPath.present) {
+            logger.lifecycle('[MDTX] 未配置 mindustryxPath，跳过客户端补丁应用（独立 Mod 构建无需此步骤）')
+            return false
+        }
+        return true
+    }
+
+    doLast {
+        File root = new File(mindustryxPath.get())
+        if (!root.isAbsolute()) {
+            root = new File(projectDir, mindustryxPath.get())
+        }
+        if (!root.isDirectory()) {
+            throw new GradleException("[MDTX] mindustryxPath 不存在或不是目录: ${root.absolutePath}")
+        }
+
+        File work = new File(root, 'work')
+        File target = (new File(work, 'core').isDirectory() || new File(work, '.git').exists()) ? work : root
+        if (!new File(target, '.git').exists()) {
+            throw new GradleException("[MDTX] 目标目录不是 git 仓库: ${target.absolutePath}")
+        }
+
+        String patch = clientPatch.asFile.absolutePath
+        def git = { List<String> args ->
+            def pb = new ProcessBuilder(['git'] + args)
+            pb.directory(target)
+            pb.redirectErrorStream(true)
+            def proc = pb.start()
+            def text = proc.inputStream.getText('UTF-8')
+            [code: proc.waitFor(), out: text]
+        }
+
+        def dirty = git(['status', '--porcelain'])
+        if (dirty.code == 0 && dirty.out.trim()) {
+            logger.warn('[MDTX] 目标仓库存在未提交改动，仍将尝试应用补丁（如失败请先清理工作区）')
+        }
+
+        def canApply = git(['apply', '--check', patch])
+        if (canApply.code == 0) {
+            def applied = git(['apply', patch])
+            if (applied.code != 0) {
+                throw new GradleException("[MDTX] git apply 失败:\n${applied.out}")
+            }
+            logger.lifecycle("[MDTX] 已应用客户端补丁 -> ${target.absolutePath}")
+            return
+        }
+
+        def alreadyApplied = git(['apply', '--reverse', '--check', patch])
+        if (alreadyApplied.code == 0) {
+            logger.lifecycle("[MDTX] 客户端补丁已应用，跳过 -> ${target.absolutePath}")
+            return
+        }
+
+        logger.warn("[MDTX] 直接应用失败，尝试三方合并 (--3way)")
+        def threeWay = git(['apply', '--3way', patch])
+        if (threeWay.code != 0) {
+            throw new GradleException("[MDTX] 补丁无法应用（MindustryX 源码版本可能不匹配），git 输出:\n${threeWay.out}")
+        }
+        logger.lifecycle("[MDTX] 已通过 --3way 应用客户端补丁 -> ${target.absolutePath}")
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn tasks.named('applyMindustryxPatch')
+}

@@ -1,0 +1,9 @@
+name: "mdtx-narrowband-client"
+displayName: "MDTX Narrowband"
+author: "DeterMination"
+description: "MDTX 带宽优化（MDTX Narrowband）：轻量纯 Java 客户端 Mod，配合 MDTX Narrowband 服务端启用 V2 紧凑列式增量同步，实体同步带宽 -85% ~ -88%。隐藏 Mod，对原版 v160.8 服务器 100% 兼容。"
+version: "1.0.0"
+minGameVersion: "160.8"
+main: "mindustryX.features.net.v2.V2ClientMod"
+java: true
+hidden: true
