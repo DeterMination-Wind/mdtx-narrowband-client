@@ -33,10 +33,17 @@
 
 ---
 
+## 下载
+
+- [**mdtx-narrowband-client-1.0.0.jar**](https://github.com/DeterMination-Wind/mdtx-narrowband-client/releases/latest) — 直接放入 `mods/` 即可（PC 端）
+- `SHA256SUMS` — 校验和
+
+---
+
 ## 快速构建与安装
 
 ```bash
-gradle jar          # 或 ./gradlew jar
+gradle jar
 # 产物：build/libs/mdtx-narrowband-client-1.0.0.jar
 ```
 

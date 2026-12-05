@@ -12,7 +12,6 @@
 
 ```bash
 gradle jar
-# 或使用 Gradle Wrapper：./gradlew jar
 ```
 
 产物：`build/libs/mdtx-narrowband-client-1.0.0.jar`。
@@ -31,9 +30,11 @@ gradle jar -PmindustryJar=/path/to/server-release-160.8.jar
 `test/V2CodecRoundTripTest.java` 覆盖 SoA 编解码、1-MTU 分片、绝对坐标自愈与畸形包越界防护（纯 `main()`，无 JUnit）：
 
 ```bash
-javac -cp <mindustry-fat.jar>:build/classes/java/main -d build/test test/V2CodecRoundTripTest.java
-java -cp <mindustry-fat.jar>:build/classes/java/main:build/test V2CodecRoundTripTest
+javac -cp "<mindustry-fat.jar>;build/classes/java/main" -d build/test test/V2CodecRoundTripTest.java
+java -cp "<mindustry-fat.jar>;build/classes/java/main;build/test" V2CodecRoundTripTest
 ```
+
+> Linux / macOS 把 classpath 分隔符 `;` 换成 `:`。
 
 预期输出 `ALL HARDENED V2 UNIFIED PROTOCOL TESTS PASSED!`。
 
