@@ -5,6 +5,7 @@ import arc.struct.IntIntMap;
 import arc.struct.IntSet;
 import arc.util.Log;
 import arc.util.Nullable;
+import arc.util.Reflect;
 import arc.util.Time;
 import mindustry.Vars;
 import mindustry.core.NetClient;
@@ -17,7 +18,10 @@ import mindustry.gen.Player;
 import mindustry.net.Administration;
 import mindustry.net.NetConnection;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * V2 Client-Mod Collaborative Protocol (D1 pure-Java profile, hardened for public servers).
@@ -59,6 +63,11 @@ public final class V2Protocol{
     private static boolean clientInitialized = false;
     private static volatile boolean clientV2Active = false;
 
+    // Patch-free: vanilla NetConnection has no v2State field, so per-connection state lives here.
+    // WeakHashMap keeps no strong reference to disconnected connections.
+    private static final Map<NetConnection, ConnectionState> serverStates =
+        Collections.synchronizedMap(new WeakHashMap<>());
+
     private V2Protocol(){
     }
 
@@ -88,7 +97,7 @@ public final class V2Protocol{
         }
     }
 
-    /** Per-connection V2 state attached to NetConnection.v2State. */
+    /** Per-connection V2 state, held in V2Protocol's own map (vanilla NetConnection has no such field). */
     public static final class ConnectionState{
         public boolean active = false;
         public int negotiatedVersion = 0;
@@ -170,34 +179,41 @@ public final class V2Protocol{
     }
 
     public static boolean isV2Active(@Nullable NetConnection con){
-        return isEnabled() && con != null && con.v2State instanceof ConnectionState st && st.active;
+        ConnectionState st = getState(con);
+        return isEnabled() && st != null && st.active;
     }
 
     public static @Nullable ConnectionState getState(@Nullable NetConnection con){
-        return (con != null && con.v2State instanceof ConnectionState st) ? st : null;
+        if(con == null) return null;
+        ConnectionState st = serverStates.get(con);
+        return st != null && st.active ? st : null;
     }
 
     private static ConnectionState getOrCreateState(NetConnection con){
-        if(con.v2State instanceof ConnectionState st) return st;
-        ConnectionState st = new ConnectionState();
-        con.v2State = st;
+        ConnectionState st = serverStates.get(con);
+        if(st == null){
+            st = new ConnectionState();
+            serverStates.put(con, st);
+        }
         return st;
     }
 
     public static void resetConnection(@Nullable NetConnection con){
-        if(con != null && con.v2State instanceof ConnectionState st){
+        if(con == null) return;
+        ConnectionState st = serverStates.get(con);
+        if(st != null){
             st.reset();
         }
     }
 
     public static void clearConnection(@Nullable NetConnection con){
-        if(con != null){
-            if(con.v2State instanceof ConnectionState st){
-                st.active = false;
-                st.reset();
-            }
-            con.v2State = null;
+        if(con == null) return;
+        ConnectionState st = serverStates.get(con);
+        if(st != null){
+            st.active = false;
+            st.reset();
         }
+        serverStates.remove(con);
     }
 
     public static void resetAllServerConnections(){
@@ -225,7 +241,9 @@ public final class V2Protocol{
             // P1-3: strict isConnected() guard
             if(player == null || player.isLocal() || player.con == null
                 || !player.con.hasConnected || !player.con.isConnected()) continue;
-            if(!(player.con.v2State instanceof ConnectionState st) || !st.active) continue;
+            // Patch-free: state map lookup replaces the patched NetConnection.v2State field.
+            ConnectionState st = getState(player.con);
+            if(st == null || !st.active) continue;
 
             if(now - st.lastSyncMs < baseInterval) continue;
             st.lastSyncMs = now;
@@ -292,14 +310,26 @@ public final class V2Protocol{
     }
 
     private static void handleClientSnapshot(byte[] payload){
-        if(Vars.netClient != null){
-            Vars.netClient.touchSnapshotTimestamp();
-        }
+        touchSnapshotKeepalive();
         if(payload == null || payload.length == 0) return;
         try{
             V2EntityCodec.decodeAndApply(payload);
         }catch(Throwable t){
             Log.err("[V2] Error decoding V2 snapshot frame", t);
+        }
+    }
+
+    /**
+     * Patch-free keepalive: vanilla NetClient.lastSnapshotTimestamp is private, so set it reflectively.
+     * Equivalent to the patched NetClient.touchSnapshotTimestamp() helper.
+     */
+    private static void touchSnapshotKeepalive(){
+        NetClient client = Vars.netClient;
+        if(client == null) return;
+        try{
+            Reflect.set(client, "lastSnapshotTimestamp", Time.millis());
+        }catch(Throwable t){
+            Log.debug("[V2] Snapshot keepalive reflection skipped: @", t.toString());
         }
     }
 
