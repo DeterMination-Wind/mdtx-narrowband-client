@@ -26,6 +26,13 @@ Android 端 Mindustry 只从 JAR 内的 `classes.dex` 加载 Java Mod，因此�
 - `-PandroidJar`：Android 平台 `android.jar`（Android SDK `platforms/android-36/android.jar`，或官方 `platform-36_r01.zip` 内的 `android-36/android.jar`）；
 - 两者也可用环境变量 `R8_JAR` / `ANDROID_JAR` 提供。
 
+若已安装 Android SDK，可直接使用 SDK 自带的 D8 与平台包（与独立 r8 生成的 dex 等效，Release 产物使用 r8 `9.5.34` 构建）：
+
+```bash
+gradle jar -Pr8Jar="$ANDROID_HOME/build-tools/34.0.0/lib/d8.jar" \
+           -PandroidJar="$ANDROID_HOME/platforms/android-34/android.jar"
+```
+
 `dex` 任务使用 `--min-api 21`（Mindustry Android 的 `minSdkVersion`），并对 record、`instanceof` 模式匹配等 Java 17 语法做脱糖（desugaring）；同时启用 `--android-platform-build`，在构建期拦截高于 API 21 的 `java.*` 调用（例如 `List.of`、`Comparator.comparingInt`、`Float.isFinite`）。
 
 默认从 `Zelaux/MindustryRepo` + Maven Central 解析 `arc-core` / `core` / `lz4-java` 编译依赖。若仓库不可达，可直接指向官方 Release 的 Mindustry 160.8 胖 JAR（已内嵌 arc-core 与 lz4-java）：
@@ -33,6 +40,7 @@ Android 端 Mindustry 只从 JAR 内的 `classes.dex` 加载 Java Mod，因此�
 ```bash
 gradle jar -PmindustryJar=/path/to/server-release-160.8.jar
 # 或环境变量 MINDUSTRY_JAR=/path/to/Mindustry.jar
+# 注意：不带 -Pr8Jar/-PandroidJar 时产物仅含 .class，只能用于 PC
 ```
 
 官方下载：<https://github.com/Anuken/Mindustry/releases/tag/v160.8>（`server-release.jar` 或 `Mindustry.jar`）。
