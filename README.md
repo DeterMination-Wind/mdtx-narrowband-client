@@ -35,7 +35,7 @@
 
 ## 下载
 
-- [**mdtx-narrowband-client-1.0.0.jar**](https://github.com/DeterMination-Wind/mdtx-narrowband-client/releases/latest) — 直接放入 `mods/` 即可（PC 与 Android 通用，同一 JAR 已内置 `classes.dex`）
+- [**mdtx-narrowband-client-1.0.1.jar**](https://github.com/DeterMination-Wind/mdtx-narrowband-client/releases/latest) — 直接放入 `mods/` 即可（PC 与 Android 通用，同一 JAR 已内置 `classes.dex`）
 - `SHA256SUMS` — 校验和
 
 ---
@@ -47,7 +47,7 @@
 gradle jar -PmindustryJar=/path/to/server-release-160.8.jar \
            -Pr8Jar=/path/to/r8-9.5.34.jar \
            -PandroidJar=/path/to/android-36/android.jar
-# 产物：build/libs/mdtx-narrowband-client-1.0.0.jar（内含 .class 与 classes.dex）
+# 产物：build/libs/mdtx-narrowband-client-1.0.1.jar（内含 .class 与 classes.dex）
 ```
 
 同一个 JAR 即可用于 PC 与 Android：PC 端放进 Mindustry `mods/` 目录；Android 端在 **Mod → 导入 Mod** 中选择该 JAR。**无需任何源码补丁或重新编译客户端。**

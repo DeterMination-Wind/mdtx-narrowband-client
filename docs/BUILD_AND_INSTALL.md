@@ -18,7 +18,7 @@ gradle jar -Pr8Jar=/path/to/r8-9.5.34.jar -PandroidJar=/path/to/android-36/andro
 gradle jar
 ```
 
-产物：`build/libs/mdtx-narrowband-client-1.0.0.jar`。
+产物：`build/libs/mdtx-narrowband-client-1.0.1.jar`。
 
 Android 端 Mindustry 只从 JAR 内的 `classes.dex` 加载 Java Mod，因此通用 JAR 会额外执行 `dex` 任务：
 
@@ -83,14 +83,14 @@ java -cp "<mindustry-fat.jar>;build/classes/java/main;build/test" V2CodecRoundTr
 ### PC 端（Windows / Linux / macOS）
 
 1. 启动 Mindustry（v160.8+），打开 **Mod → 打开 Mod 文件夹**（或直接定位至 `%AppData%\Mindustry\mods\` / `~/.local/share/Mindustry/mods/`）。
-2. 将 `mdtx-narrowband-client-1.0.0.jar` 放入该目录并重启游戏。
+2. 将 `mdtx-narrowband-client-1.0.1.jar` 放入该目录并重启游戏。
 3. 本 Mod 标记为 `"hidden": true`，重启后即可直连任意原版或 V2 优化服务器。
 
 ### Android 端
 
 发布用的通用 JAR 已内置 `classes.dex`（见上文 `dex` 任务），**无需自行转换**：
 
-1. 在 Android 端 Mindustry 中点击 **Mod → 导入 Mod → 导入文件**，选中 `mdtx-narrowband-client-1.0.0.jar`；
+1. 在 Android 端 Mindustry 中点击 **Mod → 导入 Mod → 导入文件**，选中 `mdtx-narrowband-client-1.0.1.jar`；
 2. 导入成功后重启游戏即可。
 
 Android 端的 `Mods.loadMod` 使用 `DexClassLoader` 加载 JAR 内的 `classes.dex`，因此缺少该文件时会报 `ClassNotFoundException: mindustryX.features.net.v2.V2ClientMod`。如果你是自己构建的 JAR，请确认打包时带了 `-Pr8Jar` 与 `-PandroidJar`。
