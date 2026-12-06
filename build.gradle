@@ -37,6 +37,17 @@ sourceSets {
 def localMindustryJar = providers.gradleProperty('mindustryJar')
         .orElse(providers.environmentVariable('MINDUSTRY_JAR'))
 
+// Android 端 Mindustry 只从 JAR 内的 classes.dex 加载 Java Mod，因此发布 JAR 必须同时内嵌 dex。
+// 提供 D8（r8.jar）与 Android 平台 android.jar 后，jar 任务会自动生成并打包 classes.dex：
+//   gradle jar -Pr8Jar=D:/libs/r8-9.5.34.jar -PandroidJar=D:/libs/android-36/android.jar
+// 或设置环境变量 R8_JAR / ANDROID_JAR。未提供时仍可构建 PC 专用 JAR（不含 dex）。
+def r8Jar = providers.gradleProperty('r8Jar')
+        .orElse(providers.environmentVariable('R8_JAR'))
+def androidJar = providers.gradleProperty('androidJar')
+        .orElse(providers.environmentVariable('ANDROID_JAR'))
+def dexDir = layout.buildDirectory.dir('dex')
+def dexEnabled = r8Jar.present && androidJar.present
+
 dependencies {
     if (localMindustryJar.present) {
         compileOnly files(localMindustryJar.get())
@@ -52,10 +63,44 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
 
+def dexTask = tasks.register('dex', JavaExec) {
+    group = 'build'
+    description = '用 D8 生成 Android 端加载所需的 classes.dex'
+    classpath = files(r8Jar.get())
+    mainClass = 'com.android.tools.r8.D8'
+    doFirst {
+        def out = dexDir.get().asFile
+        delete out
+        out.mkdirs()
+        def d8Args = ['--min-api', '21', '--release', '--lib', androidJar.get(), '--output', out.absolutePath]
+        // 把 Mindustry/Arc 也作为库传给 D8，避免接口脱糖（desugaring）时出现未解析类型警告
+        if (localMindustryJar.present) {
+            d8Args += ['--lib', localMindustryJar.get()]
+        }
+        d8Args += sourceSets.main.output.classesDirs.files.collectMany { dir ->
+            fileTree(dir).matching { include '**/*.class' }.files
+        }.collect { it.absolutePath }
+        setArgs(d8Args)
+    }
+}
+
 jar {
     archiveFileName = "mdtx-narrowband-client-${version}.jar"
     from('.') {
         include 'mod.hjson'
     }
+    from(dexDir) {
+        include 'classes.dex'
+    }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    doFirst {
+        if (!new File(dexDir.get().asFile, 'classes.dex').exists()) {
+            logger.warn('警告：JAR 内没有 classes.dex，Android 端将无法导入。' +
+                    '请提供 -Pr8Jar=<r8.jar> 与 -PandroidJar=<android.jar> 重新构建。')
+        }
+    }
+}
+
+if (dexEnabled) {
+    jar.dependsOn dexTask
 }

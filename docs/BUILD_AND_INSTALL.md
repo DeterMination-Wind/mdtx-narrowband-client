@@ -1,6 +1,6 @@
 # 构建与安装指南（零补丁独立 Mod）
 
-本 Mod 是 **100% 零补丁独立 Mod**：不需要修改 Mindustry / MindustryX 的任何源码，不需要 `git apply`，编译出一个 JAR 放进 `mods/` 即可在原版 v160.8 客户端与 MindustryX 客户端上运行。
+本 Mod 是 **100% 零补丁独立 Mod**：不需要修改 Mindustry / MindustryX 的任何源码，不需要 `git apply`，编译出的通用 JAR（`.class` + `classes.dex`）放进 `mods/` 即可在原版 v160.8 客户端、MindustryX 客户端与 Android 客户端上运行。
 
 ---
 
@@ -11,10 +11,22 @@
 确保本机已安装 JDK 17+，在仓库根目录执行：
 
 ```bash
+# PC + Android 通用 JAR（推荐，发布用）
+gradle jar -Pr8Jar=/path/to/r8-9.5.34.jar -PandroidJar=/path/to/android-36/android.jar
+
+# 仅 PC（产物不含 classes.dex）
 gradle jar
 ```
 
 产物：`build/libs/mdtx-narrowband-client-1.0.0.jar`。
+
+Android 端 Mindustry 只从 JAR 内的 `classes.dex` 加载 Java Mod，因此通用 JAR 会额外执行 `dex` 任务：
+
+- `-Pr8Jar`：D8 所在 JAR（[`com.android.tools:r8`](https://dl.google.com/dl/android/maven2/com/android/tools/r8/)，本项目使用 `9.5.34`）；
+- `-PandroidJar`：Android 平台 `android.jar`（Android SDK `platforms/android-36/android.jar`，或官方 `platform-36_r01.zip` 内的 `android-36/android.jar`）；
+- 两者也可用环境变量 `R8_JAR` / `ANDROID_JAR` 提供。
+
+`dex` 任务使用 `--min-api 21`（Mindustry Android 的 `minSdkVersion`），并对 record、`instanceof` 模式匹配等 Java 17 语法做脱糖（desugaring）。
 
 默认从 `Zelaux/MindustryRepo` + Maven Central 解析 `arc-core` / `core` / `lz4-java` 编译依赖。若仓库不可达，可直接指向官方 Release 的 Mindustry 160.8 胖 JAR（已内嵌 arc-core 与 lz4-java）：
 
@@ -68,10 +80,12 @@ java -cp "<mindustry-fat.jar>;build/classes/java/main;build/test" V2CodecRoundTr
 
 ### Android 端
 
-Mindustry Android 端要求 Java Mod 内含 `classes.dex`：
+发布用的通用 JAR 已内置 `classes.dex`（见上文 `dex` 任务），**无需自行转换**：
 
-1. 使用 Android Build Tools 的 `d8` 将编译产物中的 `.class` 文件转为 `classes.dex`（`--min-api 14`），并与 `mod.hjson` 重新打入 `.jar`。
-2. 在 Android 端 Mindustry 中点击 **Mod → 导入 Mod → 导入文件** 选中该 `.jar` 并重启即可。
+1. 在 Android 端 Mindustry 中点击 **Mod → 导入 Mod → 导入文件**，选中 `mdtx-narrowband-client-1.0.0.jar`；
+2. 导入成功后重启游戏即可。
+
+Android 端的 `Mods.loadMod` 使用 `DexClassLoader` 加载 JAR 内的 `classes.dex`，因此缺少该文件时会报 `ClassNotFoundException: mindustryX.features.net.v2.V2ClientMod`。如果你是自己构建的 JAR，请确认打包时带了 `-Pr8Jar` 与 `-PandroidJar`。
 
 ---
 

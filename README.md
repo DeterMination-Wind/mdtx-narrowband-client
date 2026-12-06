@@ -2,7 +2,7 @@
 
 轻量级、**纯 Java、零原生依赖、零补丁**的 Mindustry v160.8 / MindustryX 客户端配套 Mod，与 [`mdtx-narrowband`](https://github.com/DeterMination-Wind/mdtx-narrowband) 协同工作，在多人联机高单位负载场景下将实体同步带宽再削减至原版的 **12% ~ 15%（降幅 -85% ~ -88%）**，UDP 包频（PPS）降低约 **-88%**。
 
-> 直接编译出一个 JAR 丢进 `mods/` 即可，**不需要修改或重编译任何客户端源码，不需要打补丁**。
+> 直接使用发布页的通用 JAR 即可（PC 与 Android 共用），**不需要修改或重编译任何客户端源码，不需要打补丁**。
 
 ---
 
@@ -14,7 +14,7 @@
   - 连接支持 V2 的 `mdtx-narrowband` 时，客户端在进图完成后自动发送 `"v2:hello"`，服务端回复 `"v2:ack"` 即无缝切换至 V2 紧凑协议；
   - 连接不支持 V2 的普通/原版服务器时，服务端静默忽略 `"v2:hello"`，客户端自动保持 100% 原版同步流程；
   - 同一台优化服内，装了本 Mod 的玩家与未装 Mod 的原版玩家可**同服共存、互不干扰**。
-- **跨平台零原生依赖**：纯 Java 17 实现，完整支持 **PC 原版客户端**、**MindustryX 桌面客户端**与 **Android 客户端**（通过 dex 打包即可安装）。
+- **跨平台零原生依赖**：纯 Java 17 实现，完整支持 **PC 原版客户端**、**MindustryX 桌面客户端**与 **Android 客户端**（发布 JAR 已内置 `classes.dex`，PC 与 Android 共用同一个 JAR）。
 - **公网抗丢包与防恶意包加固**：
   - 严格 1-MTU（≤ 1280 B）分片零 IPv4 分片；
   - 新生成单位 2× 重复发送 + 每 5 秒 `BIT_ABS_POS` 绝对坐标滚动自愈，抵抗公网 UDP 丢包；
@@ -35,7 +35,7 @@
 
 ## 下载
 
-- [**mdtx-narrowband-client-1.0.0.jar**](https://github.com/DeterMination-Wind/mdtx-narrowband-client/releases/latest) — 直接放入 `mods/` 即可（PC 端）
+- [**mdtx-narrowband-client-1.0.0.jar**](https://github.com/DeterMination-Wind/mdtx-narrowband-client/releases/latest) — 直接放入 `mods/` 即可（PC 与 Android 通用，同一 JAR 已内置 `classes.dex`）
 - `SHA256SUMS` — 校验和
 
 ---
@@ -43,11 +43,16 @@
 ## 快速构建与安装
 
 ```bash
-gradle jar
-# 产物：build/libs/mdtx-narrowband-client-1.0.0.jar
+# 发布用通用 JAR（PC + Android）：额外提供 D8（r8.jar）与 Android 平台 android.jar
+gradle jar -PmindustryJar=/path/to/server-release-160.8.jar \
+           -Pr8Jar=/path/to/r8-9.5.34.jar \
+           -PandroidJar=/path/to/android-36/android.jar
+# 产物：build/libs/mdtx-narrowband-client-1.0.0.jar（内含 .class 与 classes.dex）
 ```
 
-PC 端直接把 JAR 放进 Mindustry `mods/` 目录；Android 端用 `d8` 转成含 `classes.dex` 的 JAR 后导入。**无需任何源码补丁或重新编译客户端。**
+同一个 JAR 即可用于 PC 与 Android：PC 端放进 Mindustry `mods/` 目录；Android 端在 **Mod → 导入 Mod** 中选择该 JAR。**无需任何源码补丁或重新编译客户端。**
+
+未提供 `-Pr8Jar` / `-PandroidJar` 时仍可 `gradle jar`，但产物不含 `classes.dex`，只能用于 PC。
 
 编译依赖走公共 Maven 仓库；网络不可用时可用官方 Mindustry 160.8 胖 JAR 作为本地 classpath：
 
