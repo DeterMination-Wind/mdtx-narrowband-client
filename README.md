@@ -57,7 +57,7 @@ gradle jar -PmindustryJar=/path/to/server-release-160.8.jar \
 编译依赖走公共 Maven 仓库；网络不可用时可用官方 Mindustry 160.8 胖 JAR 作为本地 classpath：
 
 ```bash
-gradle jar -PmindustryJar=/path/to/server-release-160.8.jar
+gradle jar -PmindustryJar=/path/to/server-release-160.8.jar   # 仅 PC（不含 classes.dex）
 ```
 
 详细步骤与零补丁原理见 [`docs/BUILD_AND_INSTALL.md`](docs/BUILD_AND_INSTALL.md)。
