@@ -72,7 +72,8 @@ def dexTask = tasks.register('dex', JavaExec) {
         def out = dexDir.get().asFile
         delete out
         out.mkdirs()
-        def d8Args = ['--min-api', '21', '--release', '--lib', androidJar.get(), '--output', out.absolutePath]
+        def d8Args = ['--min-api', '21', '--release', '--android-platform-build',
+                      '--lib', androidJar.get(), '--output', out.absolutePath]
         // 把 Mindustry/Arc 也作为库传给 D8，避免接口脱糖（desugaring）时出现未解析类型警告
         if (localMindustryJar.present) {
             d8Args += ['--lib', localMindustryJar.get()]

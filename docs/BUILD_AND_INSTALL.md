@@ -26,7 +26,7 @@ Android 端 Mindustry 只从 JAR 内的 `classes.dex` 加载 Java Mod，因此�
 - `-PandroidJar`：Android 平台 `android.jar`（Android SDK `platforms/android-36/android.jar`，或官方 `platform-36_r01.zip` 内的 `android-36/android.jar`）；
 - 两者也可用环境变量 `R8_JAR` / `ANDROID_JAR` 提供。
 
-`dex` 任务使用 `--min-api 21`（Mindustry Android 的 `minSdkVersion`），并对 record、`instanceof` 模式匹配等 Java 17 语法做脱糖（desugaring）。
+`dex` 任务使用 `--min-api 21`（Mindustry Android 的 `minSdkVersion`），并对 record、`instanceof` 模式匹配等 Java 17 语法做脱糖（desugaring）；同时启用 `--android-platform-build`，在构建期拦截高于 API 21 的 `java.*` 调用（例如 `List.of`、`Comparator.comparingInt`、`Float.isFinite`）。
 
 默认从 `Zelaux/MindustryRepo` + Maven Central 解析 `arc-core` / `core` / `lz4-java` 编译依赖。若仓库不可达，可直接指向官方 Release 的 Mindustry 160.8 胖 JAR（已内嵌 arc-core 与 lz4-java）：
 

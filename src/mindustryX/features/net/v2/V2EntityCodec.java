@@ -29,7 +29,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -336,7 +336,7 @@ public final class V2EntityCodec{
 
         int budget = Math.max(256, maxWireBytes);
         List<UnitRecord> sorted = new ArrayList<>(units);
-        sorted.sort(Comparator.comparingInt(a -> a.uid));
+        Collections.sort(sorted, (a, b) -> Integer.compare(a.uid, b.uid));
 
         // 1. Pack units into <= budget frames
         int uIdx = 0;
@@ -355,7 +355,7 @@ public final class V2EntityCodec{
             // Encode and shrink if actual encoded wire size exceeds budget
             while(end > uIdx){
                 List<UnitRecord> slice = sorted.subList(uIdx, end);
-                byte[] wire = encodeFrame(slice, List.of(), compressInner);
+                byte[] wire = encodeFrame(slice, Collections.emptyList(), compressInner);
                 if(wire.length <= budget || (end - uIdx) == 1){
                     result.add(wire);
                     uIdx = end;
@@ -385,7 +385,7 @@ public final class V2EntityCodec{
 
             while(end > fIdx){
                 List<FallbackRecord> slice = fallbacks.subList(fIdx, end);
-                byte[] wire = encodeFrame(List.of(), slice, compressInner);
+                byte[] wire = encodeFrame(Collections.emptyList(), slice, compressInner);
                 if(wire.length <= budget){
                     result.add(wire);
                     fIdx = end;
@@ -435,7 +435,7 @@ public final class V2EntityCodec{
         }
 
         List<UnitRecord> sorted = new ArrayList<>(units);
-        sorted.sort(Comparator.comparingInt(a -> a.uid));
+        Collections.sort(sorted, (a, b) -> Integer.compare(a.uid, b.uid));
 
         ByteArrayOutputStream body = new ByteArrayOutputStream(Math.max(64, sorted.size() * 12 + fallbacks.size() * 32));
 

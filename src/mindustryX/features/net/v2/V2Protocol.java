@@ -74,7 +74,7 @@ public final class V2Protocol{
     public static float getDeadReckoningThreshold(){
         try{
             float v = Float.parseFloat(v2DeadReckoningThreshold.string().trim());
-            return Float.isFinite(v) && v >= 0f ? v : 1.2f;
+            return !Float.isNaN(v) && !Float.isInfinite(v) && v >= 0f ? v : 1.2f;
         }catch(Throwable ignored){
             return 1.2f;
         }
